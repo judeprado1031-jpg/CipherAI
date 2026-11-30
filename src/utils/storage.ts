@@ -19,7 +19,6 @@ export const defaultProfile: UserProfile = {
   name: 'Jude Prado',
   role: 'Financial Analyst',
   currency: '$',
-  isPro: false,
   isGuest: false,
   theme: 'navy', // Default matches official logo!
   authProvider: 'google',
@@ -32,7 +31,6 @@ export const guestProfile: UserProfile = {
   name: 'Guest User',
   role: 'Guest / Trial',
   currency: '$',
-  isPro: false,
   isGuest: true,
   theme: 'navy',
   authProvider: 'guest',
@@ -40,7 +38,6 @@ export const guestProfile: UserProfile = {
 };
 
 export const defaultUsage: UserUsage = {
-  isPro: false,
   remainingUses: 15,
   totalLimit: 15,
   usedInLast24h: 0,
@@ -148,7 +145,6 @@ export function loadProfile(): UserProfile {
       role: parsed.role || defaultProfile.role,
       currency: parsed.currency || defaultProfile.currency,
       theme: parsed.theme || defaultProfile.theme,
-      isPro: typeof parsed.isPro === 'boolean' ? parsed.isPro : defaultProfile.isPro,
       id: defaultProfile.id,
       email: defaultProfile.email,
       isGuest: false,

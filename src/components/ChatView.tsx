@@ -53,6 +53,7 @@ interface ChatViewProps {
   onBookmarkMessage: (message: Message) => void;
   onOpenReviewCenterWithCalc?: () => void;
   onOpenSubscriptionModal: () => void;
+  onRevealAnswer?: (message: Message) => Promise<boolean>;
   currency: string;
   onOpenQuiz?: () => void;
   onOpenGraphModal?: () => void;
@@ -83,6 +84,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
   onOpenAuth,
   onBookmarkMessage,
   onOpenSubscriptionModal,
+  onRevealAnswer,
   onOpenGraphModal,
 }) => {
   const { themeConfig } = useTheme();
@@ -94,6 +96,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
   // Per-message reveal state for "Teach Me" mode
   const [revealedMessageIds, setRevealedMessageIds] = useState<Record<string, boolean>>({});
+  const [revealingId, setRevealingId] = useState<string | null>(null);
 
   // Homework Image attachment states
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
@@ -161,8 +164,28 @@ export const ChatView: React.FC<ChatViewProps> = ({
   const rawName = (profile?.isGuest ? 'Guest' : profile?.name) || 'Guest';
   const userFirstName = rawName.trim().split(/\s+/)[0] || 'Friend';
 
-  const toggleReveal = (id: string) => {
-    setRevealedMessageIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  const handleRevealClick = async (message: Message) => {
+    const currentlyRevealed = !!revealedMessageIds[message.id];
+    if (currentlyRevealed) {
+      setRevealedMessageIds((prev) => ({ ...prev, [message.id]: false }));
+      return;
+    }
+
+    if (message.answerRevealed || !onRevealAnswer) {
+      setRevealedMessageIds((prev) => ({ ...prev, [message.id]: true }));
+      return;
+    }
+
+    if (revealingId === message.id) return;
+    setRevealingId(message.id);
+    try {
+      const allowed = await onRevealAnswer(message);
+      if (allowed) {
+        setRevealedMessageIds((prev) => ({ ...prev, [message.id]: true }));
+      }
+    } finally {
+      setRevealingId(null);
+    }
   };
 
   // Helper to split "Teach Me" content into method steps vs hidden final answer
@@ -284,7 +307,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
     if (e) e.preventDefault();
     if ((!input.trim() && !attachedImage) || isLoading) return;
 
-    if (!usage.isPro && usage.remainingUses <= 0) {
+    if (teachingMode === 'direct' && usage.remainingUses <= 0) {
       onOpenSubscriptionModal();
       return;
     }
@@ -346,7 +369,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
     window.speechSynthesis.speak(utterance);
   };
 
-  const isLimitReached = !usage.isPro && usage.remainingUses <= 0;
+  const isLimitReached = teachingMode === 'direct' && usage.remainingUses <= 0;
 
   return (
     <div
@@ -627,11 +650,18 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
                               <button
                                 type="button"
-                                onClick={() => toggleReveal(message.id)}
-                                className={`h-8 px-3.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-md active:scale-95 shrink-0 ${themeConfig.classes.accentBtn}`}
+                                disabled={revealingId === message.id}
+                                onClick={() => handleRevealClick(message)}
+                                className={`h-8 px-3.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-md active:scale-95 shrink-0 disabled:opacity-60 ${themeConfig.classes.accentBtn}`}
                               >
                                 <Eye className="w-3.5 h-3.5" />
-                                <span>Reveal Answer</span>
+                                <span>
+                                  {revealingId === message.id
+                                    ? 'Revealing...'
+                                    : message.answerRevealed
+                                    ? 'Reveal Answer'
+                                    : 'Reveal Answer (-1)'}
+                                </span>
                               </button>
                             </div>
                           ) : (
@@ -643,7 +673,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                                 </div>
                                 <button
                                   type="button"
-                                  onClick={() => toggleReveal(message.id)}
+                                  onClick={() => handleRevealClick(message)}
                                   className="text-[11px] opacity-70 hover:opacity-100 flex items-center gap-1 text-slate-400 hover:text-slate-200 transition-colors"
                                   title="Hide answer again"
                                 >
@@ -715,7 +745,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
           </div>
         )}
 
-        {/* Daily limit reached banner */}
+        {/* Daily limit reached banner (Direct Answer mode only) */}
         {isLimitReached ? (
           <div
             className={`p-4 rounded-2xl border flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xl ${themeConfig.classes.bgCard} ${themeConfig.classes.border}`}
@@ -726,21 +756,31 @@ export const ChatView: React.FC<ChatViewProps> = ({
               </div>
               <div>
                 <div className="text-sm font-bold">
-                  24-Hour Free Usage Limit Reached (15/15)
+                  24-Hour Answer Limit Reached (15/15)
                 </div>
                 <div className="text-xs opacity-70">
-                  You have used all 15 free calculations for this 24-hour cycle. Resets in {Math.floor(usage.resetInMs / 3600000)}h {Math.floor((usage.resetInMs % 3600000) / 60000)}m.
+                  Direct Answer credits are depleted for this 24-hour cycle (resets in {Math.floor(usage.resetInMs / 3600000)}h {Math.floor((usage.resetInMs % 3600000) / 60000)}m). Switch to Teach Me mode for step-by-step explanations.
                 </div>
               </div>
             </div>
 
-            <button
-              onClick={onOpenSubscriptionModal}
-              className={`h-9 px-4 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md transition-all shrink-0 ${themeConfig.classes.accentBtn}`}
-            >
-              <Zap className="w-3.5 h-3.5" />
-              Upgrade to Pro (Unlimited)
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onOpenSubscriptionModal}
+                className={`h-9 px-3 rounded-xl text-xs font-semibold border transition-all ${themeConfig.classes.bgInput} ${themeConfig.classes.border}`}
+              >
+                Reset Details
+              </button>
+              <button
+                type="button"
+                onClick={() => onTeachingModeChange('teach')}
+                className={`h-9 px-4 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md transition-all ${themeConfig.classes.accentBtn}`}
+              >
+                <Zap className="w-3.5 h-3.5" />
+                Switch to Teach Me
+              </button>
+            </div>
           </div>
         ) : (
           <form
@@ -855,17 +895,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 className="w-full bg-transparent text-sm placeholder-slate-500 focus:outline-none resize-none max-h-32"
               />
 
-              {/* Cleanly aligned Action Buttons: Graph, Camera, Photo Upload & Submit */}
+              {/* Cleanly aligned Action Buttons: Camera, Photo Upload & Submit */}
               <div className="flex items-center gap-1.5 shrink-0 pb-0.5">
-                <button
-                  type="button"
-                  onClick={handleOpenGraphModal}
-                  className="h-9 px-2.5 rounded-xl hover:bg-slate-800/60 text-slate-400 hover:text-amber-400 transition-colors border border-transparent hover:border-slate-700 flex items-center justify-center gap-1.5 shrink-0"
-                  title="Generate a Graph Image (Option)"
-                >
-                  <LineChart className="w-4 h-4 text-amber-400" />
-                  <span className="text-xs font-bold hidden sm:inline text-amber-300">Graph</span>
-                </button>
                 <button
                   type="button"
                   onClick={() => cameraInputRef.current?.click()}
@@ -904,7 +935,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
               <span className="sm:hidden">Enter to solve • Paste/snap image</span>
 
               <div className="flex items-center gap-2">
-                <span>{usage.isPro ? 'Pro Unlimited' : `${usage.remainingUses} / 15 free uses left`}</span>
+                <span>{`${usage.remainingUses} / 15 answer uses left`}</span>
               </div>
             </div>
           </form>

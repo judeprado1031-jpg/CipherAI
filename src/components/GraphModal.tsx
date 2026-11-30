@@ -23,8 +23,8 @@ export const GraphModal: React.FC<GraphModalProps> = ({
   onSendToChat,
 }) => {
   const { themeConfig } = useTheme();
-  const [selectedPresetId, setSelectedPresetId] = useState<string>('parabola-standard');
-  const [customEquation, setCustomEquation] = useState<string>('f(x) = x^2 - 4x + 3');
+  const [selectedPresetId, setSelectedPresetId] = useState<string>('linear-function');
+  const [customEquation, setCustomEquation] = useState<string>('f(x) = 2x - 1');
   const [copiedNotice, setCopiedNotice] = useState(false);
 
   // Compute live graph dataset and image based on active equation
@@ -60,7 +60,10 @@ export const GraphModal: React.FC<GraphModalProps> = ({
   };
 
   const handleSendToCipher = () => {
-    const prompt = `Graph and analyze the equation ${customEquation}. Identify the vertex, intercepts, and key geometric properties.`;
+    const prompt =
+      graphData.type === 'bar' || graphData.type === 'pie'
+        ? `Analyze the ${graphData.equationTitle} data (${customEquation}). Compute totals, shares/percentages, and key takeaways.`
+        : `Graph and analyze ${customEquation}. Identify key points, intercepts, asymptotes or equilibrium, and properties.`;
     onSendToChat(prompt, graphData.svgDataUrl);
     onClose();
   };
@@ -153,7 +156,7 @@ export const GraphModal: React.FC<GraphModalProps> = ({
                 setCustomEquation(e.target.value);
                 setSelectedPresetId('');
               }}
-              placeholder="e.g. f(x) = x^2 - 4x + 3, y = 2x - 1, y = 2sin(x)"
+              placeholder="e.g. f(x) = 2x - 1, f(x) = 2^x, f(x) = x^2 - 4x + 3, Bar: Q1=120, Q2=180, Pie: Assets=45, Equity=55"
               className="flex-1 border rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-500/40"
               style={{
                 backgroundColor: 'var(--bg-input)',
@@ -249,6 +252,32 @@ export const GraphModal: React.FC<GraphModalProps> = ({
               </div>
             </div>
           )}
+
+          {graphData.summaryStats?.map((stat) => (
+            <div
+              key={stat.label}
+              className="p-2.5 rounded-xl border text-center"
+              style={{
+                backgroundColor: 'var(--bg-input)',
+                borderColor: 'var(--border-subtle)',
+              }}
+            >
+              <div className="text-[10px] uppercase font-bold opacity-70">{stat.label}</div>
+              <div
+                className={`text-xs font-mono font-bold mt-0.5 ${
+                  stat.tone === 'emerald'
+                    ? 'text-emerald-500'
+                    : stat.tone === 'sky'
+                    ? 'text-sky-500'
+                    : stat.tone === 'purple'
+                    ? 'text-purple-400'
+                    : 'text-amber-500'
+                }`}
+              >
+                {stat.value}
+              </div>
+            </div>
+          ))}
         </div>
 
         {/* Actions Toolbar */}

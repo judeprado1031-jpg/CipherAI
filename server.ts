@@ -59,8 +59,8 @@ interface UserRecord {
   id: string;
   email: string;
   name: string;
-  isPro: boolean;
   queries: { timestamp: number }[];
+  revealedMessageIds: Set<string>;
   syncedData?: {
     sessions: any[];
     reviewItems: any[];
@@ -81,8 +81,8 @@ const singleAuthorizedUser: UserRecord = {
   id: PERMANENT_USER_ID,
   email: PERMANENT_USER_EMAIL,
   name: 'Jude Prado',
-  isPro: false,
   queries: [],
+  revealedMessageIds: new Set<string>(),
 };
 usersDb.set(PERMANENT_USER_ID, singleAuthorizedUser);
 usersDb.set(DEMO_USER_ID, singleAuthorizedUser);
@@ -176,20 +176,6 @@ function getClientIp(req: express.Request): string {
  * their physical device shares the unified 15-prompt daily free quota.
  */
 function getEffectiveUsage(user: UserRecord, rawDeviceId?: string, clientIp?: string) {
-  // Pro subscribers bypass all device and rate limits
-  if (user.isPro) {
-    return {
-      isPro: true,
-      remainingUses: 9999,
-      totalLimit: 9999,
-      usedInLast24h: user.queries.length,
-      resetInMs: 0,
-      nextResetTime: null,
-      deviceBound: false,
-      reason: null as string | null,
-    };
-  }
-
   const now = Date.now();
   user.queries = user.queries.filter((q) => now - q.timestamp < TWENTY_FOUR_HOURS_MS);
 
@@ -253,7 +239,6 @@ function getEffectiveUsage(user: UserRecord, rawDeviceId?: string, clientIp?: st
   }
 
   return {
-    isPro: false,
     remainingUses: remaining,
     totalLimit: MAX_FREE_USES_PER_24H,
     usedInLast24h: effectiveUsed,
@@ -289,7 +274,7 @@ function getUserUsage(user: UserRecord) {
 // Single Permanent Account enforcement on Auth
 app.post('/api/auth/login', (req, res) => {
   try {
-    const { email, name, isPro, deviceId } = req.body;
+    const { email, name, deviceId } = req.body;
     if (!email) {
       return res.status(400).json({ error: 'Email is required' });
     }
@@ -310,9 +295,6 @@ app.post('/api/auth/login', (req, res) => {
     const user = singleAuthorizedUser;
     if (name) {
       user.name = name;
-    }
-    if (isPro !== undefined) {
-      user.isPro = isPro;
     }
 
     const now = Date.now();
@@ -338,7 +320,6 @@ app.post('/api/auth/login', (req, res) => {
         id: user.id,
         email: user.email,
         name: user.name,
-        isPro: user.isPro,
       },
       usage,
       syncedData: user.syncedData || null,
@@ -348,13 +329,50 @@ app.post('/api/auth/login', (req, res) => {
   }
 });
 
-// Update Pro Subscription Status (Binds to single authorized account)
-app.post('/api/user/subscription', (req, res) => {
-  const { isPro, deviceId } = req.body;
+// Consume 1 daily answer credit when clicking "Reveal Answer" in Teach Me mode
+app.post('/api/usage/reveal', (req, res) => {
+  const { deviceId: rawDeviceId, messageId } = req.body || {};
   const clientIp = getClientIp(req);
+  const resolvedDeviceId =
+    rawDeviceId ||
+    (req.headers['x-device-id'] as string) ||
+    `ip_${clientIp}`;
   const user = singleAuthorizedUser;
-  user.isPro = Boolean(isPro);
-  res.json({ success: true, isPro: user.isPro, usage: getEffectiveUsage(user, deviceId, clientIp) });
+
+  const normalizedMsgId = typeof messageId === 'string' ? messageId.trim() : '';
+  if (normalizedMsgId && user.revealedMessageIds.has(normalizedMsgId)) {
+    return res.json({
+      success: true,
+      alreadyRevealed: true,
+      usage: getEffectiveUsage(user, resolvedDeviceId, clientIp),
+    });
+  }
+
+  const currentUsage = getEffectiveUsage(user, resolvedDeviceId, clientIp);
+  if (currentUsage.remainingUses <= 0) {
+    const isDeviceLimit = currentUsage.reason === 'DEVICE_LIMIT';
+    return res.status(429).json({
+      error: 'DAILY_LIMIT_REACHED',
+      message: isDeviceLimit
+        ? 'This device has reached its 15-answer limit for this 24-hour cycle. Step-by-step Teach Me guides remain available until your quota resets.'
+        : 'You have reached your 15-answer daily limit for this 24-hour cycle.',
+      resetInMs: currentUsage.resetInMs,
+      nextResetTime: currentUsage.nextResetTime,
+      usage: currentUsage,
+    });
+  }
+
+  recordQueryUsage(user, resolvedDeviceId, clientIp);
+  if (normalizedMsgId) {
+    user.revealedMessageIds.add(normalizedMsgId);
+  }
+
+  const updatedUsage = getEffectiveUsage(user, resolvedDeviceId, clientIp);
+  return res.json({
+    success: true,
+    alreadyRevealed: false,
+    usage: updatedUsage,
+  });
 });
 
 // Fetch current usage (evaluates single permanent user + device + IP)
@@ -536,15 +554,15 @@ app.post('/api/chat', async (req, res) => {
     // Enforce single authorized permanent account: Jude Prado
     const user = singleAuthorizedUser;
 
-    // Unified Rate Limit: Evaluates both User Account and Hardware Device / IP
+    // Unified Rate Limit: 15 daily limit applies to Direct Answer prompts and Reveal Answer clicks
     const currentUsage = getEffectiveUsage(user, resolvedDeviceId, clientIp);
-    if (!user.isPro && currentUsage.remainingUses <= 0) {
+    if (teachingMode === 'direct' && currentUsage.remainingUses <= 0) {
       const isDeviceLimit = currentUsage.reason === 'DEVICE_LIMIT';
       return res.status(429).json({
         error: 'DAILY_LIMIT_REACHED',
         message: isDeviceLimit
-          ? 'This device has reached the limit of 15 free calculations for this 24-hour cycle. Free limits are shared across accounts on this device. Upgrade to Pro for unlimited instant calculations.'
-          : 'You have reached your 15 free uses for this 24-hour cycle.',
+          ? 'This device has reached its 15-answer limit for this 24-hour cycle. Switch to Teach Me mode for step-by-step guidance while waiting for the daily reset.'
+          : 'You have reached your 15-answer daily limit for this 24-hour cycle. Switch to Teach Me mode for step-by-step guidance while waiting for the daily reset.',
         resetInMs: currentUsage.resetInMs,
         nextResetTime: currentUsage.nextResetTime,
         usage: currentUsage,
@@ -555,7 +573,9 @@ app.post('/api/chat', async (req, res) => {
     if (!image) {
       const instant = solveDirectMath(message, teachingMode, currency);
       if (instant.isSolved) {
-        recordQueryUsage(user, resolvedDeviceId, clientIp);
+        if (teachingMode === 'direct') {
+          recordQueryUsage(user, resolvedDeviceId, clientIp);
+        }
         const updatedUsage = getEffectiveUsage(user, resolvedDeviceId, clientIp);
 
         if (wantsStream) {
@@ -927,7 +947,9 @@ CRITICAL RULES — ANSWER WHAT THE USER ASKS (ACCURATE & CORRELATED):
         });
       }
 
-      recordQueryUsage(user, resolvedDeviceId, clientIp);
+      if (teachingMode === 'direct') {
+        recordQueryUsage(user, resolvedDeviceId, clientIp);
+      }
       const updatedUsage = getEffectiveUsage(user, resolvedDeviceId, clientIp);
 
       if (wantsStream) {
@@ -1179,6 +1201,122 @@ Make sure each question is directly about "${topic}", has exactly 4 distinct opt
   }
 });
 
+// Mini Color Muse AI endpoint: generates ONLY a color palette inspiration from a user's theme description
+app.post('/api/theme/inspire', async (req, res) => {
+  try {
+    const description = String(req.body?.description || '').trim();
+    if (!description) {
+      return res.status(400).json({
+        error: 'DESCRIPTION_REQUIRED',
+        message: 'Please describe the mood or color vibe you want.',
+      });
+    }
+
+    if (!ai) {
+      return res.status(503).json({
+        error: 'MISSING_API_KEY',
+        message: 'Gemini API key is not configured on the server. Please configure GEMINI_API_KEY in Settings > Secrets.',
+      });
+    }
+
+    const themeSchema = {
+      type: Type.OBJECT,
+      properties: {
+        name: { type: Type.STRING },
+        bgColor: { type: Type.STRING },
+        cardColor: { type: Type.STRING },
+        accentColor: { type: Type.STRING },
+        isLight: { type: Type.BOOLEAN },
+        inspirationNote: { type: Type.STRING },
+      },
+      required: ['name', 'bgColor', 'cardColor', 'accentColor', 'isLight', 'inspirationNote'],
+    };
+
+    const models = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
+    let rawJson = '';
+    let lastErr: any = null;
+
+    for (const modelName of models) {
+      if (rawJson) break;
+      const maxAttempts = 2;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        try {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 20000);
+          try {
+            const config: any = {
+              systemInstruction:
+                'You are a minimalist UI color palette muse. Based strictly on the user description, craft a cohesive, readable UI color palette (color inspiration only). Return valid 6-digit hex codes (#RRGGBB). Ensure cardColor is subtly layered against bgColor (slightly lighter on dark themes, clean white or softer tint on light themes), accentColor has strong visual pop and readability against both bgColor and cardColor, isLight matches the background luminance, name is 2-3 charming words, and inspirationNote is a short 6-12 word friendly note about the color inspiration.',
+              responseMimeType: 'application/json',
+              responseSchema: themeSchema,
+              abortSignal: controller.signal,
+            };
+            if (modelName === 'gemini-4-hydrogen') {
+              config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+            }
+            const response = await ai.models.generateContent({
+              model: modelName,
+              contents: `Create a color palette inspired by: "${description.slice(0, 240)}"`,
+              config,
+            });
+            if (response?.text) {
+              rawJson = response.text;
+              break;
+            }
+          } finally {
+            clearTimeout(timeoutId);
+          }
+        } catch (err: any) {
+          lastErr = err;
+          if (!isTransientGeminiError(err) || attempt >= maxAttempts - 1) {
+            break;
+          }
+          await new Promise((r) => setTimeout(r, 900 * (attempt + 1)));
+        }
+      }
+    }
+
+    if (!rawJson) {
+      return res.status(502).json({
+        error: 'THEME_INSPIRATION_FAILED',
+        message: lastErr
+          ? extractGeminiErrorMessage(lastErr)
+          : 'Could not generate a color palette right now. Please try again.',
+      });
+    }
+
+    const parsed = JSON.parse(rawJson);
+    const normalizeHex = (val: string, fallback: string) => {
+      const m = String(val || '').trim().match(/^#?([0-9a-fA-F]{6})$/);
+      return m ? `#${m[1].toLowerCase()}` : fallback;
+    };
+
+    const bgColor = normalizeHex(parsed.bgColor, '#090d16');
+    const cleanBg = bgColor.slice(1);
+    const r = parseInt(cleanBg.slice(0, 2), 16);
+    const g = parseInt(cleanBg.slice(2, 4), 16);
+    const b = parseInt(cleanBg.slice(4, 6), 16);
+    const computedIsLight = (0.299 * r + 0.587 * g + 0.114 * b) / 255 >= 0.55;
+
+    const cardColor = normalizeHex(parsed.cardColor, computedIsLight ? '#ffffff' : '#131926');
+    const accentColor = normalizeHex(parsed.accentColor, '#ec4899');
+
+    return res.json({
+      name: String(parsed.name || 'Custom Muse').slice(0, 32),
+      bgColor,
+      cardColor,
+      accentColor,
+      isLight: computedIsLight,
+      inspirationNote: String(parsed.inspirationNote || 'Custom color inspiration applied.').slice(0, 120),
+    });
+  } catch (err: any) {
+    console.error('Theme inspire error:', err);
+    return res.status(500).json({
+      error: 'THEME_SERVER_ERROR',
+      message: err.message || 'Failed to generate color theme',
+    });
+  }
+});
 
 // Setup Vite middleware in dev or static serving in production
 async function startServer() {

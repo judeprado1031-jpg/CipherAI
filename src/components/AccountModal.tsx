@@ -30,23 +30,22 @@ interface AccountModalProps {
   onUpdateProfile: (profile: UserProfile) => void;
   onTriggerSync: () => Promise<void>;
   isSyncing: boolean;
-  onTogglePro: (isPro: boolean) => void;
 }
 
 const CORE_FEATURES = [
   {
     index: '01',
     icon: BookOpen,
-    title: 'Teach Me Mode (Unlimited Access)',
+    title: 'Teach Me Mode (Guided Step-by-Step Learning)',
     description:
-      'Your personal step-by-step tutor. Break down complex accounting journal entries, financial statements, and math formulas into clear, easy-to-understand explanations without running out of prompts.',
+      'Your personal step-by-step tutor. Break down complex accounting journal entries, financial statements, and math formulas into clear, easy-to-understand explanations. You can work through procedural steps freely, while clicking "Reveal Answer" consumes one of your daily prompts to encourage working out solutions yourself.',
   },
   {
     index: '02',
     icon: Zap,
     title: 'Direct Answer Mode (15-Prompt Daily Cap)',
     description:
-      'Fast answer verification for quick reference, guarded by a 15-prompt daily limit per 24-hour window to keep your self-study disciplined and focused.',
+      'Fast answer verification for quick reference, sharing a combined 15-prompt daily limit (per 24-hour window) with Teach Me answer reveals to keep your self-study disciplined and focused.',
   },
   {
     index: '03',
@@ -215,17 +214,21 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-main)' }}
               >
                 <p>
-                  Welcome to Cipher AI, an intelligent self-study web platform built specifically for
-                  Senior High School students in the Accountancy, Business, and Management (ABM)
-                  strand.
+                  Welcome to <strong>Cipher AI</strong>, an intelligent self-study web platform built
+                  specifically for Senior High School students in the{' '}
+                  <strong>Accountancy, Business, and Management (ABM)</strong> strand.
                 </p>
                 <p style={{ color: 'var(--text-muted)' }}>
-                  Navigating quantitative subjects like Fundamentals of Accountancy, Business, and
-                  Management (FABM), General Mathematics, and Business Mathematics can be
-                  challenging—especially when studying independently outside class hours. Most online
-                  AI tools give quick, unguided direct answers that lead to passive learning. Cipher
-                  AI was created to change that by providing structured, step-by-step guidance that
-                  helps you actually master your lessons.
+                  Navigating quantitative subjects like{' '}
+                  <strong>
+                    Fundamentals of Accountancy, Business, and Management (FABM)
+                  </strong>
+                  , <strong>General Mathematics</strong>, and{' '}
+                  <strong>Business Mathematics</strong> can be challenging especially when studying
+                  independently outside class hours. Most online AI tools give quick, unguided
+                  direct answers that lead to passive learning. Cipher AI was created to change that
+                  by providing structured, step-by-step guidance that helps you actually master your
+                  lessons.
                 </p>
               </div>
             </section>
@@ -320,11 +323,14 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 className="text-xs sm:text-sm leading-relaxed"
                 style={{ color: 'var(--text-muted)' }}
               >
-                Cipher AI was created and developed by Jude Vincent Prado, a Grade 12 ABM student at
-                Tagaytay City Science National High School – Integrated Senior High School (SY
-                2026–2027). The platform serves as a developmental research prototype designed to
+                Cipher AI was created and developed by <strong>Jude Vincent Prado</strong>, a Grade
+                12 ABM student at{' '}
+                <strong>
+                  Tagaytay City Science National High School – Integrated Senior High School
+                </strong>{' '}
+                (SY 2026–2027). The platform serves as a developmental research prototype designed to
                 demonstrate how artificial intelligence can be responsibly integrated into high
-                school education—supporting academic integrity, building problem-solving confidence,
+                school education supporting academic integrity, building problem-solving confidence,
                 and empowering independent learners.
               </p>
             </section>
@@ -369,18 +375,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 <div className="min-w-0">
                   <h2 className="text-xl font-bold tracking-tight flex items-center gap-2 truncate">
                     <span className="truncate">{name}</span>
-                    {profile.isPro && (
-                      <span
-                        className="px-2 py-0.5 rounded-md border text-[10px] font-bold shrink-0"
-                        style={{
-                          backgroundColor: 'var(--badge-bg)',
-                          borderColor: 'var(--badge-border)',
-                          color: 'var(--badge-text)',
-                        }}
-                      >
-                        PRO
-                      </span>
-                    )}
                   </h2>
                   <p className="text-xs truncate" style={{ color: 'var(--text-muted)' }}>
                     judeprado1031@gmail.com · {role}

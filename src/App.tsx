@@ -196,7 +196,7 @@ export default function App() {
           return {
             ...prev,
             resetInMs: updatedMs,
-            remainingUses: updatedMs === 0 && !prev.isPro ? 15 : prev.remainingUses,
+            remainingUses: updatedMs === 0 ? 15 : prev.remainingUses,
           };
         }
         return prev;
@@ -256,8 +256,8 @@ export default function App() {
   const handleSendMessage = async (text: string, image?: string, mimeType?: string) => {
     if ((!text.trim() && !image) || isLoading) return;
 
-    // Check usage limits
-    if (!usage.isPro && usage.remainingUses <= 0) {
+    // Check usage limits only for Direct Answer prompts (Teach Me uses credits on Reveal Answer)
+    if (teachingMode === 'direct' && usage.remainingUses <= 0) {
       setIsSubscriptionOpen(true);
       return;
     }
@@ -598,33 +598,59 @@ export default function App() {
     }
   };
 
-  // Handler: Toggle Pro
-  const handleTogglePro = async (isPro: boolean) => {
-    setProfile((prev) => ({ ...prev, isPro }));
-    setUsage((prev) => ({
-      ...prev,
-      isPro,
-      remainingUses: isPro ? 9999 : Math.min(15, prev.remainingUses),
-    }));
+  // Handler: Consume 1 daily answer credit when clicking "Reveal Answer" in Teach Me mode
+  const handleRevealAnswer = async (message: Message): Promise<boolean> => {
+    if (message.answerRevealed) return true;
 
     try {
       const deviceId = getDeviceId();
-      const res = await fetch('/api/user/subscription', {
+      const res = await fetch('/api/usage/reveal', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'X-Device-Id': deviceId,
         },
-        body: JSON.stringify({ userId: profile.id, deviceId, isPro }),
+        body: JSON.stringify({
+          userId: profile.id,
+          deviceId,
+          messageId: message.id,
+        }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.usage) {
-          setUsage(data.usage);
+
+      if (res.status === 429) {
+        const errData = await res.json().catch(() => null);
+        if (errData?.usage) {
+          setUsage(errData.usage);
         }
+        setIsSubscriptionOpen(true);
+        return false;
       }
+
+      if (!res.ok) {
+        return false;
+      }
+
+      const data = await res.json();
+      if (data?.usage) {
+        setUsage(data.usage);
+      }
+
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === activeSession.id
+            ? {
+                ...s,
+                messages: s.messages.map((m) =>
+                  m.id === message.id ? { ...m, answerRevealed: true } : m
+                ),
+              }
+            : s
+        )
+      );
+      return true;
     } catch (e) {
-      console.error('Pro subscription toggle failed:', e);
+      console.error('Reveal answer quota check failed:', e);
+      return false;
     }
   };
 
@@ -719,6 +745,7 @@ export default function App() {
                 onBookmarkMessage={handleBookmarkMessage}
                 onOpenReviewCenterWithCalc={() => setIsReviewCenterOpen(true)}
                 onOpenSubscriptionModal={() => setIsSubscriptionOpen(true)}
+                onRevealAnswer={handleRevealAnswer}
                 currency={profile.currency}
                 onOpenQuiz={() => setIsQuizOpen(true)}
                 onOpenGraphModal={() => setIsGraphModalOpen(true)}
@@ -748,15 +775,13 @@ export default function App() {
           onUpdateProfile={setProfile}
           onTriggerSync={handleTriggerSync}
           isSyncing={isSyncing}
-          onTogglePro={handleTogglePro}
         />
 
-        {/* 24-Hour Limits & Subscription Modal */}
+        {/* 24-Hour Daily Limit Modal */}
         <SubscriptionModal
           isOpen={isSubscriptionOpen}
           onClose={() => setIsSubscriptionOpen(false)}
           usage={usage}
-          onTogglePro={handleTogglePro}
         />
 
         {/* Global Graph Option Modal */}

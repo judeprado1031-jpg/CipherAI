@@ -70,6 +70,7 @@ export interface Message {
   imageUrl?: string;
   imageMimeType?: string;
   bookmarked?: boolean;
+  answerRevealed?: boolean;
   topic?: string;
   financialMetrics?: {
     label: string;
@@ -112,7 +113,6 @@ export interface ReviewItem {
 }
 
 export interface UserUsage {
-  isPro: boolean;
   remainingUses: number;
   totalLimit: number;
   usedInLast24h: number;
@@ -128,7 +128,6 @@ export interface UserProfile {
   name: string;
   role: string;
   currency: string;
-  isPro: boolean;
   isGuest?: boolean;
   theme?: ColorTheme;
   authProvider?: 'google' | 'email' | 'guest';

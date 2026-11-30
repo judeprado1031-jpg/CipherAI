@@ -1,19 +1,17 @@
 import React, { useEffect } from 'react';
 import { UserUsage } from '../types';
-import { Sparkles, Check, Clock, Zap, X } from 'lucide-react';
+import { Clock, Zap, Eye, BookOpen, X } from 'lucide-react';
 
 interface SubscriptionModalProps {
   isOpen: boolean;
   onClose: () => void;
   usage: UserUsage;
-  onTogglePro: (isPro: boolean) => void;
 }
 
 export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   isOpen,
   onClose,
   usage,
-  onTogglePro,
 }) => {
   useEffect(() => {
     if (!isOpen) return;
@@ -26,7 +24,6 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Format countdown string
   const formatCountdown = (ms: number) => {
     if (ms <= 0) return 'Available now';
     const hours = Math.floor(ms / (1000 * 60 * 60));
@@ -35,20 +32,19 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
     return `${hours}h ${minutes}m ${seconds}s`;
   };
 
+  const remaining = Math.max(0, Math.min(15, usage.remainingUses));
+  const used = Math.max(0, 15 - remaining);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
       <div
-        className="relative w-full max-w-2xl border rounded-3xl p-6 sm:p-8 shadow-2xl overflow-hidden max-h-[92vh] overflow-y-auto"
+        className="relative w-full max-w-lg border rounded-3xl p-6 sm:p-7 shadow-2xl overflow-hidden max-h-[92vh] overflow-y-auto"
         style={{
           backgroundColor: 'var(--bg-card)',
           borderColor: 'var(--border-subtle)',
           color: 'var(--text-main)',
         }}
       >
-        {/* Decorative background glow */}
-        <div className="absolute -top-24 -right-24 w-72 h-72 bg-indigo-500/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-
         <button
           type="button"
           onClick={onClose}
@@ -58,159 +54,116 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
           <X className="w-5 h-5" />
         </button>
 
-        <div className="text-center max-w-md mx-auto mb-6">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-500 text-xs font-semibold mb-3">
-            <Sparkles className="w-3.5 h-3.5" />
-            Cipher Plan & Limits
+        <div className="text-center max-w-md mx-auto mb-5">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-400 text-xs font-semibold mb-3">
+            <Zap className="w-3.5 h-3.5" />
+            24-Hour Daily Limit
           </div>
-          <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
-            Supercharge Your Study Intelligence
+          <h2 className="text-2xl font-black tracking-tight">
+            15-Answer Daily Quota
           </h2>
           <p className="text-xs sm:text-sm mt-2 opacity-75">
-            Cipher includes 15 free calculations every 24 hours. Upgrade to Pro for unlimited guided learning & verification.
+            Designed to keep your study focused on understanding how solutions work before checking final answers.
           </p>
         </div>
 
         {/* Current Usage Status Banner */}
         <div
-          className="mb-6 p-4 rounded-2xl border flex items-center justify-between gap-3"
+          className="mb-5 p-4 rounded-2xl border space-y-3"
           style={{
             backgroundColor: 'var(--bg-input)',
             borderColor: 'var(--border-subtle)',
           }}
         >
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-indigo-500/15 text-indigo-500 border border-indigo-500/25">
-              <Clock className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="text-xs font-medium opacity-70">Your 24-Hour Usage Window</div>
-              <div className="text-sm font-bold flex items-center gap-2">
-                <span>{usage.isPro ? 'Unlimited (Pro Active)' : `${usage.remainingUses} of 15 free uses left`}</span>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-xl bg-sky-500/15 text-sky-400 border border-sky-500/25">
+                <Clock className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xs font-medium opacity-70">Remaining Today</div>
+                <div className="text-base font-bold">
+                  {remaining} of 15 answers left
+                </div>
               </div>
             </div>
-          </div>
-          {!usage.isPro && (
             <div className="text-right">
               <div className="text-[11px] font-medium opacity-60">Reset Countdown</div>
-              <div className="text-xs font-mono font-bold text-amber-500">
+              <div className="text-xs font-mono font-bold text-amber-400">
                 {formatCountdown(usage.resetInMs)}
               </div>
             </div>
-          )}
+          </div>
+
+          <div className="w-full bg-slate-800/80 h-2 rounded-full overflow-hidden">
+            <div
+              className={`h-full transition-all duration-500 rounded-full ${
+                remaining <= 3
+                  ? 'bg-rose-500'
+                  : remaining <= 7
+                  ? 'bg-amber-500'
+                  : 'bg-sky-500'
+              }`}
+              style={{ width: `${(remaining / 15) * 100}%` }}
+            />
+          </div>
+          <div className="flex justify-between text-[11px] opacity-60 font-mono">
+            <span>{used} used in last 24h</span>
+            <span>15 max / 24h</span>
+          </div>
         </div>
 
-        {/* Pricing Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-          {/* Free Tier */}
+        {/* Quota Rules */}
+        <div className="space-y-3 mb-6">
           <div
-            className={`p-5 rounded-2xl border transition-all ${usage.isPro ? 'opacity-75' : ''}`}
+            className="p-4 rounded-2xl border flex items-start gap-3"
             style={{
               backgroundColor: 'var(--bg-input)',
-              borderColor: !usage.isPro ? 'var(--color-primary)' : 'var(--border-subtle)',
+              borderColor: 'var(--border-subtle)',
             }}
           >
-            <div className="text-xs font-bold uppercase tracking-wider opacity-70">
-              Standard (Free)
+            <div className="p-2 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 shrink-0">
+              <Zap className="w-4 h-4" />
             </div>
-            <div className="text-2xl font-black mt-1">
-              $0 <span className="text-xs font-normal opacity-60">/ forever</span>
+            <div>
+              <div className="text-xs font-bold">Direct Answer Mode (-1 credit per question)</div>
+              <p className="text-xs opacity-75 mt-1 leading-relaxed">
+                Each prompt asked in Direct Answer mode immediately uses 1 of your 15 daily answer credits.
+              </p>
             </div>
-            <p className="text-xs mt-2 opacity-75">
-              Ideal for daily Grade 12 ABM study and arithmetic checks.
-            </p>
-
-            <ul className="mt-4 space-y-2 text-xs">
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                15 calculations every 24 hours
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                "Teach Me" & "Direct Answer" modes
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                Interactive AI Quizzes & Graph Plotter
-              </li>
-            </ul>
-
-            {usage.isPro && (
-              <button
-                type="button"
-                onClick={() => onTogglePro(false)}
-                className="w-full mt-5 py-2 px-3 rounded-xl text-xs font-semibold border transition-opacity hover:opacity-85"
-                style={{
-                  backgroundColor: 'var(--bg-card)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-main)',
-                }}
-              >
-                Switch to Free Tier (Test Limits)
-              </button>
-            )}
           </div>
 
-          {/* Pro Tier */}
           <div
-            className="relative p-5 rounded-2xl border transition-all"
+            className="p-4 rounded-2xl border flex items-start gap-3"
             style={{
-              backgroundColor: 'var(--badge-bg)',
-              borderColor: usage.isPro ? 'var(--color-primary)' : 'var(--badge-border)',
+              backgroundColor: 'var(--bg-input)',
+              borderColor: 'var(--border-subtle)',
             }}
           >
-            <div className="absolute top-4 right-4 px-2 py-0.5 rounded-full bg-indigo-500 text-white text-[10px] font-extrabold uppercase tracking-wider">
-              Recommended
+            <div className="p-2 rounded-xl bg-purple-500/15 text-purple-400 border border-purple-500/25 shrink-0">
+              <Eye className="w-4 h-4" />
             </div>
-            <div className="text-xs font-bold uppercase tracking-wider text-indigo-500">
-              Cipher Pro
+            <div>
+              <div className="text-xs font-bold">Teach Me Mode (-1 credit on &quot;Reveal Answer&quot;)</div>
+              <p className="text-xs opacity-75 mt-1 leading-relaxed">
+                Asking questions to view step-by-step explanations is unlimited. Your 15-question limit only decreases by 1 when you click <strong>Reveal Answer</strong> (charged once per problem).
+              </p>
             </div>
-            <div className="text-2xl font-black mt-1">
-              $19 <span className="text-xs font-normal opacity-70">/ month</span>
-            </div>
-            <p className="text-xs mt-2 opacity-80">
-              Unlimited step-by-step tutoring, journal verification, and exam prep.
-            </p>
-
-            <ul className="mt-4 space-y-2 text-xs">
-              <li className="flex items-center gap-2 font-medium text-emerald-500">
-                <Zap className="w-4 h-4 text-emerald-500 shrink-0" />
-                Unlimited 24/7 calculations & queries
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-indigo-500 shrink-0" />
-                Complete FABM Journal & Statement Breakdowns
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-indigo-500 shrink-0" />
-                Full Photo Worksheet & PDF Quiz Analysis
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-indigo-500 shrink-0" />
-                Continuous Cloud Device Sync
-              </li>
-            </ul>
-
-            <button
-              type="button"
-              onClick={() => onTogglePro(!usage.isPro)}
-              className="w-full mt-5 py-2.5 px-4 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 shadow-md shadow-indigo-600/30 transition-all flex items-center justify-center gap-1.5"
-            >
-              {usage.isPro ? (
-                <>
-                  <Check className="w-4 h-4" /> Pro Active (Click to Toggle)
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-4 h-4" /> Activate Cipher Pro Instant
-                </>
-              )}
-            </button>
           </div>
         </div>
 
-        <div className="text-center text-[11px] opacity-60">
-          Secure encryption • Seamless cross-device synchronization • Cancel anytime
+        <div className="flex items-center justify-between gap-3 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+          <div className="flex items-center gap-1.5 text-[11px] opacity-70">
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>Step-by-step learning stays open even at 0/15</span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white transition-all shadow-md shrink-0"
+          >
+            Got it
+          </button>
         </div>
       </div>
     </div>

@@ -13,9 +13,8 @@ import {
   Check,
   Sparkles,
   Sliders,
-  Paintbrush,
-  Sun,
-  Moon,
+  Wand2,
+  Loader2,
   CheckCircle2,
 } from 'lucide-react';
 
@@ -72,6 +71,10 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
 
   const [customData, setCustomData] = useState<CustomThemeData>(loadCustomThemeData);
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [isInspiring, setIsInspiring] = useState(false);
+  const [aiNote, setAiNote] = useState<string | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -134,9 +137,152 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
     applyThemeToDocument('custom');
   };
 
+  const handleInspireColors = async () => {
+    const trimmed = aiPrompt.trim();
+    if (!trimmed || isInspiring) return;
+
+    setIsInspiring(true);
+    setAiError(null);
+
+    try {
+      const res = await fetch('/api/theme/inspire', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ description: trimmed }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.message || 'Could not generate palette');
+      }
+
+      const updated: CustomThemeData = {
+        name: data.name || 'Color Muse',
+        bgColor: data.bgColor,
+        cardColor: data.cardColor,
+        accentColor: data.accentColor,
+        isLight: Boolean(data.isLight),
+      };
+
+      setCustomData(updated);
+      saveCustomThemeData(updated);
+      updateCustomTheme(updated);
+      onThemeChange('custom');
+      applyThemeToDocument('custom');
+      setAiNote(data.inspirationNote || `Applied "${updated.name}" palette!`);
+    } catch (err: any) {
+      setAiError(err.message || 'Could not generate color inspiration right now.');
+    } finally {
+      setIsInspiring(false);
+    }
+  };
+
   // Custom Color Studio Renderer
   const renderCustomStudio = () => (
     <div className="space-y-4 text-xs animate-fadeIn">
+      {/* 0. Cute Mini AI Color Muse (Color Inspiration Only) */}
+      <div
+        className="p-3.5 rounded-2xl border space-y-2.5 shadow-sm"
+        style={{
+          backgroundColor: 'var(--bg-input)',
+          borderColor: 'var(--border-subtle)',
+        }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div
+              className="w-7 h-7 rounded-xl flex items-center justify-center border shadow-xs shrink-0"
+              style={{
+                backgroundColor: 'var(--badge-bg)',
+                borderColor: 'var(--badge-border)',
+                color: 'var(--color-accent)',
+              }}
+            >
+              <Wand2 className="w-3.5 h-3.5" />
+            </div>
+            <div>
+              <div className="text-xs font-bold flex items-center gap-1.5">
+                <span>Mini Color Muse</span>
+                <span className="text-[10px] font-medium opacity-65">· Color Inspiration AI</span>
+              </div>
+              <div className="text-[10px] opacity-70">
+                Describe any vibe or aesthetic to inspire your color palette
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0" title="Current custom colors">
+            <span
+              className="w-3.5 h-3.5 rounded-full border"
+              style={{ backgroundColor: customData.bgColor, borderColor: 'var(--border-subtle)' }}
+            />
+            <span
+              className="w-3.5 h-3.5 rounded-full border"
+              style={{ backgroundColor: customData.cardColor, borderColor: 'var(--border-subtle)' }}
+            />
+            <span
+              className="w-3.5 h-3.5 rounded-full border"
+              style={{ backgroundColor: customData.accentColor, borderColor: 'var(--border-subtle)' }}
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            value={aiPrompt}
+            onChange={(e) => setAiPrompt(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleInspireColors();
+              }
+            }}
+            placeholder="e.g. cozy matcha cafe, dreamy lavender twilight, warm sunset..."
+            disabled={isInspiring}
+            className="flex-1 border rounded-xl py-2 px-3 text-xs focus:outline-none disabled:opacity-60"
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-main)',
+            }}
+          />
+          <button
+            type="button"
+            onClick={handleInspireColors}
+            disabled={!aiPrompt.trim() || isInspiring}
+            className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 shadow-sm disabled:opacity-50 ${themeConfig.classes.accentBtn}`}
+          >
+            {isInspiring ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Mixing...</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Inspire</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {aiNote && !aiError && (
+          <div className="text-[11px] flex items-center gap-1.5 opacity-85 animate-fadeIn">
+            <Sparkles className="w-3 h-3 shrink-0" style={{ color: 'var(--color-accent)' }} />
+            <span>
+              <strong>{customData.name}:</strong> {aiNote}
+            </span>
+          </div>
+        )}
+
+        {aiError && (
+          <div className="text-[11px] text-rose-400 font-medium animate-fadeIn">
+            {aiError}
+          </div>
+        )}
+      </div>
+
       {/* 1. Quick One-Click Recipes */}
       <div>
         <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider mb-2 opacity-75">

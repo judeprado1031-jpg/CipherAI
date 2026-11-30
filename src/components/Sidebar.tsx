@@ -11,7 +11,7 @@ import {
   Search,
   Zap,
   Clock,
-  Sparkles,
+  Info,
   GraduationCap,
 } from 'lucide-react';
 
@@ -201,64 +201,59 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Bottom Quick Tools & 15/15 Usage Limit Card */}
         <div className={`p-3 border-t space-y-2 ${themeConfig.classes.border}`}>
-          {/* 15 Free Uses Every 24 Hours Indicator Box */}
+          {/* 15 Answer Uses Every 24 Hours Indicator Box */}
           <div className={`p-3 rounded-2xl border space-y-2 ${themeConfig.classes.bgCard} ${themeConfig.classes.border}`}>
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider opacity-70 flex items-center gap-1.5">
                 <Zap className="w-3.5 h-3.5 text-amber-400" />
-                24h Free Uses
+                24h Answer Limit
               </span>
               <span
                 className={`text-xs font-mono font-bold ${
-                  usage.isPro
-                    ? 'text-emerald-400'
-                    : usage.remainingUses === 0
+                  usage.remainingUses === 0
                     ? 'text-rose-400'
                     : themeConfig.classes.accentText
                 }`}
               >
-                {usage.isPro ? 'Unlimited (PRO)' : `${usage.remainingUses} / 15 left`}
+                {`${usage.remainingUses} / 15 left`}
               </span>
             </div>
 
-            {/* Progress Bar for the 15 free uses */}
-            {!usage.isPro && (
-              <div className="w-full bg-slate-800/80 h-1.5 rounded-full overflow-hidden">
-                <div
-                  className={`h-full transition-all duration-500 rounded-full ${
-                    usage.remainingUses <= 3
-                      ? 'bg-rose-500'
-                      : usage.remainingUses <= 7
-                      ? 'bg-amber-500'
-                      : 'bg-sky-500'
-                  }`}
-                  style={{
-                    width: `${Math.min(100, Math.max(0, (usage.remainingUses / 15) * 100))}%`,
-                  }}
-                />
-              </div>
-            )}
+            {/* Progress Bar for the 15 daily answer uses */}
+            <div className="w-full bg-slate-800/80 h-1.5 rounded-full overflow-hidden">
+              <div
+                className={`h-full transition-all duration-500 rounded-full ${
+                  usage.remainingUses <= 3
+                    ? 'bg-rose-500'
+                    : usage.remainingUses <= 7
+                    ? 'bg-amber-500'
+                    : 'bg-sky-500'
+                }`}
+                style={{
+                  width: `${Math.min(100, Math.max(0, (usage.remainingUses / 15) * 100))}%`,
+                }}
+              />
+            </div>
 
-            {!usage.isPro && (
-              <div className="flex items-center justify-between text-[10px] opacity-60 pt-0.5">
-                <span className="flex items-center gap-1">
-                  <Clock className="w-3 h-3" /> Cycle Reset:
-                </span>
-                <span className="font-mono">
-                  {formatCountdown(usage.resetInMs)}
-                </span>
-              </div>
-            )}
+            <div className="flex items-center justify-between text-[10px] opacity-60 pt-0.5">
+              <span className="flex items-center gap-1">
+                <Clock className="w-3 h-3" /> Cycle Reset:
+              </span>
+              <span className="font-mono">
+                {formatCountdown(usage.resetInMs)}
+              </span>
+            </div>
 
             <button
+              type="button"
               onClick={() => {
                 onOpenSubscriptionModal();
                 if (isOpenMobile) onCloseMobile();
               }}
               className={`w-full py-1.5 px-2 rounded-xl text-[11px] font-bold border flex items-center justify-center gap-1.5 transition-all ${themeConfig.classes.accentBadge}`}
             >
-              <Sparkles className="w-3 h-3" />
-              {usage.isPro ? 'Manage Pro Plan' : 'Get Unlimited Uses (Pro)'}
+              <Info className="w-3 h-3" />
+              Usage &amp; Limit Details
             </button>
           </div>
         </div>
