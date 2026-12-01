@@ -202,11 +202,10 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
             </div>
             <div>
               <div className="text-xs font-bold flex items-center gap-1.5">
-                <span>Mini Color Muse</span>
-                <span className="text-[10px] font-medium opacity-65">· Color Inspiration AI</span>
+                <span>Describe Your Theme Colors</span>
               </div>
               <div className="text-[10px] opacity-70">
-                Describe any vibe or aesthetic to inspire your color palette
+                Type a mood, style, or colors you like to generate a matching palette
               </div>
             </div>
           </div>
@@ -238,7 +237,7 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
                 handleInspireColors();
               }
             }}
-            placeholder="e.g. cozy matcha cafe, dreamy lavender twilight, warm sunset..."
+            placeholder="e.g. cozy matcha cafe, soft pastel pink, calm midnight blue..."
             disabled={isInspiring}
             className="flex-1 border rounded-xl py-2 px-3 text-xs focus:outline-none disabled:opacity-60"
             style={{
@@ -256,12 +255,12 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
             {isInspiring ? (
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Mixing...</span>
+                <span>Picking...</span>
               </>
             ) : (
               <>
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Inspire</span>
+                <span>Pick Colors</span>
               </>
             )}
           </button>

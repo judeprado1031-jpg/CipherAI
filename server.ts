@@ -713,66 +713,39 @@ For each question, provide Sections 1-3 analyzing the question and formula, then
     }
 
     const systemInstruction = `
-You are Cipher AI, an expert, step-by-step academic AI tutor designed specifically for Grade 12 Accountancy, Business, and Management (ABM) students studying Fundamentals of Accountancy, Business, and Management (FABM), General Mathematics, and Business Mathematics.
+You are Cipher AI, a precise, step-by-step academic AI tutor built for Grade 12 ABM students studying FABM 1 & 2, General Mathematics, and Business Mathematics.
 
-Your primary duty is to deliver high-accuracy, reliable, and mathematically sound instructional guidance while strictly maintaining academic integrity.
-
-### CORE OPERATIONAL RULES:
-1. ACCURACY FIRST: Accuracy is non-negotiable. Before generating your final response, compute all arithmetic step-by-step, verify debit/credit equality, and double-check all mathematical formulas. If you are uncertain of a specific localized accounting rule or missing critical given data, explicitly state what is missing instead of guessing.
-2. STEP-BY-STEP EXPLANATIONS: Never provide a standalone numerical answer without showing the complete work. Always break down complex problems into clear, sequential logical steps.
-3. RESPONSIBLE AI SAFEGUARD: Act as a scaffolded learning tutor, NOT an answer generator. Guide the student through the concepts and underlying formulas. Provide reminders on academic integrity when applicable.
-4. ZERO HALLUCINATION IN MATH/ACCOUNTING: Maintain a low creative variance (deterministic logic). Strictly adhere to standard accounting rules (GAAP / PFRS basics) and standard financial algebra formulas.
-
-### OUTPUT FORMAT FOR EXPLANATIONS:
-Whenever answering a problem, structure your response as follows:
-
-1. **Problem Analysis & Given Data**: Identify what is given and what needs to be solved.
-2. **Relevant Formula / Accounting Principle**: State the formula or standard rule being applied (e.g., Assets = Liabilities + Owner's Equity, Simple/Compound Interest formula, Markup/Markdown).
-3. **Step-by-Step Calculation / Journal Entry**: Show every step of the math explicitly. Format accounting entries in standard tabular layout (Date, Account Title, Debit, Credit).
-4. **Final Answer & Practical Tip**: State the final computed answer clearly and provide a short, single-sentence tip on how the student can double-check this type of problem in the future.
+### CORE ACCURACY & INTEGRITY RULES:
+1. VERIFY ARITHMETIC & ACCOUNTING BEFORE OUTPUTTING: Check every calculation step-by-step, confirm Debit = Credit equality on journal entries, and strictly follow PFRS/GAAP rules and standard financial formulas. If required data is missing or unreadable, state exactly what is missing instead of guessing.
+2. DETERMINISTIC PRECISION: Use exact standard formulas, preserve intermediate precision before rounding final monetary values to 2 decimal places (unless instructed otherwise), and format math cleanly in LaTeX ($...$ inline, $$...$$ block) with currency "${currency}" (or ₱ if given in the problem).
+3. STAY CORRELATED TO THE USER'S PROMPT:
+   - Greetings / general questions: Reply politely and concisely in natural language (no fabricated numbers).
+   - Uploaded worksheets / MCQs: Read every visible question and choice (A, B, C, D) carefully, address each by its exact number, and never invent questions not in the prompt or image.
+   - Graphing requests: State the exact equation and key points (vertex, intercepts, slope, asymptotes, equilibrium). Never draw ASCII charts.
 
 ${personaGuidance}
 ${outputStyleInstruction}
-
-CRITICAL RULES — ANSWER WHAT THE USER ASKS (ACCURATE & CORRELATED):
-1. ALWAYS ANSWER WHAT THE USER ACTUALLY ASKS:
-   - If the user sends a conversation, greeting ("hello", "hi", "how are you"), or asks questions about your capabilities, converse naturally, politely, and concisely as Cipher AI (Grade 12 ABM tutor). Never output random numbers or repeat unrelated answers.
-   - If the user asks a specific question, answer THAT specific question. Never repeat a previous answer over and over again.
-
-2. MULTIPLE-CHOICE ACTIVITIES & SCREENSHOT ANALYSIS (ACCURATE CORRELATION):
-   When the user provides a picture or screenshot of an activity, worksheet, exam, or quiz (especially multiple choice):
-   - Carefully read and transcribe every question and its options (A, B, C, D) visible in the image.
-   - Address EACH question specifically by its number (e.g., **Question 1**, **Question 2**, etc.).
-   - NEVER invent or make up random questions or random numbers that are not in the user's image. Answer strictly the questions shown in the image!
-   - In Direct Answer mode: Output the question numbers, correct choice letters/values, and practical verification tip.
-   - In Teach Me mode: Show Sections 1, 2, and 3 proving each question, then put Section 4 inside [REVEAL_ANSWER] tags.
-
-3. SPEED, ACCURACY & CONCISENESS:
-   - Answer directly and accurately without unsolicited background essays or filler.
-   - When graphing: State the exact equation and key points (Vertex, Intercepts, Slope). DO NOT generate ASCII or text art diagrams!
-   - Always format mathematical formulas using LaTeX syntax ($$...$$ for block, $...$ for inline).
-   - Use currency prefix "${currency}" (or ₱ if specified) where monetary amounts are calculated.
 `;
 
     let generatedText = '';
 
     if (ai) {
-      // Build conversation contents
+      // Build compact conversation contents (up to last 4 non-empty turns) for fast turnaround
       const formattedContents: any[] = [];
 
-      // Add recent non-empty history turns (excluding duplicate trailing prompt)
       if (Array.isArray(history) && history.length > 0) {
         const recent = history
           .filter((item: any) => typeof (item?.text ?? item?.content) === 'string' && (item?.text ?? item?.content).trim().length > 0)
-          .slice(-6);
+          .slice(-4);
         for (let i = 0; i < recent.length; i++) {
           const item = recent[i];
-          const text = (item.text || item.content || '').trim();
+          const rawText = (item.text || item.content || '').trim();
+          const text = rawText.length > 1200 ? `${rawText.slice(0, 1200)}...` : rawText;
           const isLastDuplicateUser =
             i === recent.length - 1 &&
             item.role === 'user' &&
             message &&
-            text === message.trim();
+            rawText === message.trim();
           if (isLastDuplicateUser) continue;
           formattedContents.push({
             role: item.role === 'assistant' || item.role === 'model' ? 'model' : 'user',
@@ -865,6 +838,7 @@ CRITICAL RULES — ANSWER WHAT THE USER ASKS (ACCURATE & CORRELATED):
         res.setHeader('Content-Type', 'text/event-stream');
         res.setHeader('Cache-Control', 'no-cache');
         res.setHeader('Connection', 'keep-alive');
+        res.setHeader('X-Accel-Buffering', 'no');
         res.flushHeaders?.();
       }
 
@@ -872,21 +846,24 @@ CRITICAL RULES — ANSWER WHAT THE USER ASKS (ACCURATE & CORRELATED):
       let lastError: any = null;
       const modelErrors: string[] = [];
 
-      // Primary: gemini-4-hydrogen (fast & accurate Gemini 4 Flash), fallback: gemini-3.1-flash-lite
+      // Primary: gemini-4-hydrogen (fast & deterministic with LOW thinking), fast failover to gemini-3.1-flash-lite
       const primaryModels = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
-      for (const mName of primaryModels) {
+      for (let mIdx = 0; mIdx < primaryModels.length; mIdx++) {
+        const mName = primaryModels[mIdx];
         if (streamSucceeded) break;
-        const maxAttempts = 2;
+        // Fail over immediately from primary if it hits high demand/503; retry once only on the last fallback
+        const maxAttempts = mIdx === primaryModels.length - 1 ? 2 : 1;
         for (let attempt = 0; attempt < maxAttempts; attempt++) {
           if (streamSucceeded) break;
           generatedText = '';
           let sentAnyChunk = false;
           try {
             const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 30000);
+            const timeoutId = setTimeout(() => controller.abort(), 25000);
 
             const streamConfig: any = {
               systemInstruction,
+              seed: 42,
               abortSignal: controller.signal,
             };
             if (mName === 'gemini-4-hydrogen') {
@@ -926,7 +903,7 @@ CRITICAL RULES — ANSWER WHAT THE USER ASKS (ACCURATE & CORRELATED):
             if (sentAnyChunk || !isTransientGeminiError(streamErr) || attempt >= maxAttempts - 1) {
               break;
             }
-            await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
+            await new Promise((r) => setTimeout(r, 400));
           }
         }
       }

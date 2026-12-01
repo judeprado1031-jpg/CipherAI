@@ -73,8 +73,21 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   onTriggerSync,
   isSyncing,
 }) => {
+  const ALLOWED_ROLES = [
+    'ABM Students',
+    'Teacher',
+    'Financial Analyst',
+    'Business Student',
+    'Accountant',
+  ];
+  const normalizeRole = (raw?: string) => {
+    if (raw && ALLOWED_ROLES.includes(raw)) return raw;
+    if (raw === 'Grade 12 ABM Student') return 'ABM Students';
+    return 'ABM Students';
+  };
+
   const [name, setName] = useState(profile.name || 'Jude Prado');
-  const [role, setRole] = useState(profile.role || 'Financial Analyst');
+  const [role, setRole] = useState(() => normalizeRole(profile.role));
   const [currency, setCurrency] = useState(profile.currency || '$');
   const [syncStatusMsg, setSyncStatusMsg] = useState<string | null>(null);
   const [showAboutUs, setShowAboutUs] = useState(false);
@@ -82,7 +95,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setName(profile.name || 'Jude Prado');
-      setRole(profile.role || 'Financial Analyst');
+      setRole(normalizeRole(profile.role));
       setCurrency(profile.currency || '$');
       setShowAboutUs(false);
       setSyncStatusMsg(null);
@@ -541,13 +554,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                       color: 'var(--text-main)',
                     }}
                   >
-                    <option value="Grade 12 ABM Student">Grade 12 ABM Student</option>
+                    <option value="ABM Students">ABM Students</option>
+                    <option value="Teacher">Teacher</option>
                     <option value="Financial Analyst">Financial Analyst</option>
-                    <option value="CFO & Controller">CFO & Controller</option>
-                    <option value="Quantitative Trader">Quantitative Trader</option>
                     <option value="Business Student">Business Student</option>
-                    <option value="Accountancy Scholar">Accountancy Scholar</option>
-                    <option value="Entrepreneur">Entrepreneur / Founder</option>
+                    <option value="Accountant">Accountant</option>
                   </select>
                 </div>
 
